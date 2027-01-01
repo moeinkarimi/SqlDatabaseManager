@@ -1,6 +1,7 @@
-using SqlDatabaseManager.Models;
+﻿using SqlDatabaseManager.Models;
 
 namespace SqlDatabaseManager.Services;
+
 public static class SqlText
 {
     public static string Identifier(string value) => "[" + value.Replace("]", "]]") + "]";

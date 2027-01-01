@@ -1,10 +1,11 @@
-using System.Data;
+﻿using System.Data;
 using System.IO;
 using System.Security.Principal;
 using Microsoft.Data.SqlClient;
 using SqlDatabaseManager.Models;
 
 namespace SqlDatabaseManager.Services;
+
 public sealed class DatabaseService(string connectionString)
 {
     // Each operation holds a dedicated master session and application lock.
@@ -57,9 +58,15 @@ public sealed class DatabaseService(string connectionString)
             throw new ArgumentException("Enter . or .\\INSTANCE (local SQL Server only).");
         var b = new SqlConnectionStringBuilder
         {
-            DataSource = "lpc:" + instance, InitialCatalog = "master", IntegratedSecurity = windows,
-            TrustServerCertificate = trust, Pooling = false, ConnectTimeout = 15, ConnectRetryCount = 0,
-            ApplicationName = "SqlDatabaseManager", Encrypt = encrypt
+            DataSource = "lpc:" + instance,
+            InitialCatalog = "master",
+            IntegratedSecurity = windows,
+            TrustServerCertificate = trust,
+            Pooling = false,
+            ConnectTimeout = 15,
+            ConnectRetryCount = 0,
+            ApplicationName = "SqlDatabaseManager",
+            Encrypt = encrypt
         };
         if (!windows) { b.UserID = user; b.Password = password; }
         return b.ConnectionString;
@@ -116,16 +123,23 @@ public sealed class DatabaseService(string connectionString)
     }
     private static async Task<List<DatabaseRow>> Inventory(SqlConnection c)
     {
-        var raw = new List<(int Id,string Name,string State,string Reason,long Bytes)>();
+        var raw = new List<(int Id, string Name, string State, string Reason, long Bytes)>();
         using (var cmd = Command(c, InventorySql))
         using (var r = await cmd.ExecuteReaderAsync())
-            while (await r.ReadAsync()) raw.Add((r.GetInt32(0),r.GetString(1),r.GetString(2),r.GetString(3),r.GetInt64(4)));
+            while (await r.ReadAsync()) raw.Add((r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt64(4)));
         var list = new List<DatabaseRow>();
         foreach (var d in raw)
         {
-            var files = await Files(c,d.Id);
-            list.Add(new() { Id=d.Id, Name=d.Name, State=d.State, Eligibility=d.Reason, Bytes=d.Bytes,
-                Paths=string.Join(" | ", files.Select(f => f.Source)) });
+            var files = await Files(c, d.Id);
+            list.Add(new()
+            {
+                Id = d.Id,
+                Name = d.Name,
+                State = d.State,
+                Eligibility = d.Reason,
+                Bytes = d.Bytes,
+                Paths = string.Join(" | ", files.Select(f => f.Source))
+            });
         }
         return list;
     }
@@ -161,7 +175,7 @@ public sealed class DatabaseService(string connectionString)
     private static string NameSafe(string name)
     {
         var invalid = Path.GetInvalidFileNameChars();
-        return new string(name.Select(ch => invalid.Contains(ch) || ch=='.' ? '_' : ch).Take(64).ToArray()).Trim() + "_db";
+        return new string(name.Select(ch => invalid.Contains(ch) || ch == '.' ? '_' : ch).Take(64).ToArray()).Trim() + "_db";
     }
     private static async Task<string> Backup(SqlConnection c, DatabaseRow db, ServerInfo server, string root,
         string id, BackupOptions options, IProgress<ProgressInfo> progress)
@@ -230,9 +244,9 @@ public sealed class DatabaseService(string connectionString)
             throw new IOException("SQL service cannot see destination directories.");
         var plan = files.Select(f => new FileMove(f.Id, f.Logical, f.Source, Path.Combine(
             f.Type == 1 ? logFolder : dataFolder, $"{f.Id:D4}_{Path.GetFileName(f.Source)}"), f.Bytes)).ToList();
-        FileSafety.CheckSpace(plan.Select(p => (p.Destination,p.Bytes)).Append((backupRoot,db.Bytes)));
+        FileSafety.CheckSpace(plan.Select(p => (p.Destination, p.Bytes)).Append((backupRoot, db.Bytes)));
         var store = new JournalStore(id);
-        var journal = new MoveJournal { Database=db.Name, DatabaseId=db.Id, Machine=server.Machine, Instance=server.Instance, Files=plan };
+        var journal = new MoveJournal { Database = db.Name, DatabaseId = db.Id, Machine = server.Machine, Instance = server.Instance, Files = plan };
         store.Save(journal); store.WriteRecovery(journal);
         progress.Report(new($"Recovery journal: {store.JournalPath}", 2));
         journal.Backup = await Backup(c, db, server, backupRoot, id, BackupOptions.Default, progress);
@@ -240,9 +254,9 @@ public sealed class DatabaseService(string connectionString)
         // Check source files and metadata again after backup. Growth means re-plan.
         await Recheck(c, db);
         var fresh = await Files(c, db.Id);
-        if (!Matches(fresh, plan, false) || fresh.Any(f => f.Bytes != plan.Single(p=>p.Id==f.Id).Bytes))
+        if (!Matches(fresh, plan, false) || fresh.Any(f => f.Bytes != plan.Single(p => p.Id == f.Id).Bytes))
             throw new InvalidOperationException("Files changed during backup. No database changes made; retry.");
-        FileSafety.CheckSpace(plan.Select(p => (p.Destination,p.Bytes)));
+        FileSafety.CheckSpace(plan.Select(p => (p.Destination, p.Bytes)));
         var dbSql = SqlText.Identifier(db.Name);
         bool offlineStarted = false;
         try
@@ -252,8 +266,8 @@ public sealed class DatabaseService(string connectionString)
             progress.Report(new($"Taking {db.Name} OFFLINE; active transactions will roll back.", 25));
             await Execute(c, $"ALTER DATABASE {dbSql} SET OFFLINE WITH ROLLBACK IMMEDIATE;");
             journal.Stage = "Offline"; store.Save(journal);
-            if (!Matches(await Files(c,db.Id), plan, false)) throw new InvalidOperationException("Source metadata changed.");
-            long done=0, total=plan.Sum(p=>p.Bytes);
+            if (!Matches(await Files(c, db.Id), plan, false)) throw new InvalidOperationException("Source metadata changed.");
+            long done = 0, total = plan.Sum(p => p.Bytes);
             foreach (var p in plan)
             {
                 await FileSafety.CopyVerifiedAsync(p, progress, done, total);
@@ -264,18 +278,18 @@ public sealed class DatabaseService(string connectionString)
             foreach (var p in plan)
             {
                 journal.Stage = $"ModifyFileIntent:{p.Id}"; store.Save(journal);
-                await Execute(c, SqlText.Modify(db.Name,p.Logical,p.Destination));
+                await Execute(c, SqlText.Modify(db.Name, p.Logical, p.Destination));
             }
-            if (!Matches(await Files(c,db.Id), plan, true)) throw new InvalidOperationException("Destination metadata mismatch.");
+            if (!Matches(await Files(c, db.Id), plan, true)) throw new InvalidOperationException("Destination metadata mismatch.");
             // This durable marker is deliberately written BEFORE the ONLINE command.
             // Never automatically reopen old files after the destination could have accepted writes.
-            journal.Stage = "DestinationOnlineIntent"; journal.OnlineAttempted=true; store.Save(journal);
+            journal.Stage = "DestinationOnlineIntent"; journal.OnlineAttempted = true; store.Save(journal);
             progress.Report(new($"Bringing {db.Name} ONLINE at new location", 90));
             await Execute(c, $"ALTER DATABASE {dbSql} SET ONLINE;");
-            await AssertPaths(c,db,plan,true);
-            if (options.CheckDb) await CheckIntegrity(c,db.Name,progress);
+            await AssertPaths(c, db, plan, true);
+            if (options.CheckDb) await CheckIntegrity(c, db.Name, progress);
             journal.Stage = "Completed"; store.Save(journal);
-            progress.Report(new($"Migration completed: {db.Name}. Original files retained; review journal before cleanup.",100));
+            progress.Report(new($"Migration completed: {db.Name}. Original files retained; review journal before cleanup.", 100));
         }
         catch (Exception ex)
         {
@@ -286,42 +300,42 @@ public sealed class DatabaseService(string connectionString)
                 try
                 {
                     if (c.State != ConnectionState.Open) throw new InvalidOperationException("SQL session lost; use manual recovery.");
-                    var state = await Scalar(c,$"SELECT state_desc FROM sys.databases WHERE database_id={db.Id} AND name={SqlText.Literal(db.Name)};");
-                    if (Equals(state,"OFFLINE"))
+                    var state = await Scalar(c, $"SELECT state_desc FROM sys.databases WHERE database_id={db.Id} AND name={SqlText.Literal(db.Name)};");
+                    if (Equals(state, "OFFLINE"))
                     {
-                        var before = await Files(c,db.Id);
-                        if (before.Count!=plan.Count || !plan.All(p=>before.Any(f=>f.Id==p.Id && f.Logical==p.Logical &&
-                            (string.Equals(f.Source,p.Source,StringComparison.OrdinalIgnoreCase) || string.Equals(f.Source,p.Destination,StringComparison.OrdinalIgnoreCase)))))
+                        var before = await Files(c, db.Id);
+                        if (before.Count != plan.Count || !plan.All(p => before.Any(f => f.Id == p.Id && f.Logical == p.Logical &&
+                            (string.Equals(f.Source, p.Source, StringComparison.OrdinalIgnoreCase) || string.Equals(f.Source, p.Destination, StringComparison.OrdinalIgnoreCase)))))
                             throw new InvalidOperationException("Unexpected file metadata; manual recovery required.");
-                        foreach(var p in plan)
+                        foreach (var p in plan)
                         {
                             FileSafety.RejectReparse(p.Source);
                             if (!File.Exists(p.Source)) throw new IOException("Original file missing.");
                         }
-                        journal.Stage="RollbackIntent"; store.Save(journal);
-                        foreach(var p in plan) await Execute(c,SqlText.Modify(db.Name,p.Logical,p.Source));
-                        await Execute(c,$"ALTER DATABASE {dbSql} SET ONLINE;");
+                        journal.Stage = "RollbackIntent"; store.Save(journal);
+                        foreach (var p in plan) await Execute(c, SqlText.Modify(db.Name, p.Logical, p.Source));
+                        await Execute(c, $"ALTER DATABASE {dbSql} SET ONLINE;");
                     }
-                    await AssertPaths(c,db,plan,false);
-                    journal.Stage="RolledBack"; store.Save(journal);
-                    progress.Report(new($"Rollback verified for {db.Name}. Original files are active.",0));
+                    await AssertPaths(c, db, plan, false);
+                    journal.Stage = "RolledBack"; store.Save(journal);
+                    progress.Report(new($"Rollback verified for {db.Name}. Original files are active.", 0));
                 }
-                catch(Exception rollback)
+                catch (Exception rollback)
                 {
-                    journal.Stage="ManualRecoveryRequired"; journal.Error += " | Rollback: " + rollback.Message;
-                    TrySave(store,journal,progress);
-                    throw new InvalidOperationException($"Migration and automatic rollback failed. Do not delete files. See {store.JournalPath}",new AggregateException(ex,rollback));
+                    journal.Stage = "ManualRecoveryRequired"; journal.Error += " | Rollback: " + rollback.Message;
+                    TrySave(store, journal, progress);
+                    throw new InvalidOperationException($"Migration and automatic rollback failed. Do not delete files. See {store.JournalPath}", new AggregateException(ex, rollback));
                 }
             }
             else
             {
-                journal.Stage="ManualRecoveryRequired"; TrySave(store,journal,progress);
+                journal.Stage = "ManualRecoveryRequired"; TrySave(store, journal, progress);
             }
-            throw new InvalidOperationException($"Migration failed ({journal.Stage}). Journal: {store.JournalPath}. {ex.Message}",ex);
+            throw new InvalidOperationException($"Migration failed ({journal.Stage}). Journal: {store.JournalPath}. {ex.Message}", ex);
         }
     }
-    private static void TrySave(JournalStore store,MoveJournal j,IProgress<ProgressInfo> progress)
+    private static void TrySave(JournalStore store, MoveJournal j, IProgress<ProgressInfo> progress)
     {
-        try { store.Save(j); } catch(Exception e) { progress.Report(new("Journal update failed: "+e.Message)); }
+        try { store.Save(j); } catch (Exception e) { progress.Report(new("Journal update failed: " + e.Message)); }
     }
 }

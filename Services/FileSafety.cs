@@ -1,10 +1,11 @@
-using System.IO;
+﻿using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Security.Cryptography;
 using SqlDatabaseManager.Models;
 
 namespace SqlDatabaseManager.Services;
+
 public static class FileSafety
 {
     public static string LocalDirectory(string? input, string description = "Folder")
