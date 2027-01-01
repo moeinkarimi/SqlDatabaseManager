@@ -1,0 +1,263 @@
+<Window x:Class="SqlDatabaseManager.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:SqlDatabaseManager.ViewModels"
+        Title="SQL Database Manager" Width="1168" Height="820"
+        MinWidth="940" MinHeight="690" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Canvas}" Foreground="{StaticResource Ink}"
+        FontFamily="Segoe UI" FontSize="13">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibility"/>
+        <Style x:Key="DatabaseCellText" TargetType="TextBlock">
+            <Setter Property="Margin" Value="8,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="{StaticResource Canvas}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="88"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Background="{StaticResource Navy}" Padding="24,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="SQL Database Manager" FontSize="25" FontWeight="Bold" Foreground="White"/>
+                    <TextBlock Text="SQL Server backup and file migration" Foreground="#C3D4E1" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        MaxWidth="420" Margin="16,0,0,0" Padding="12,7" CornerRadius="7" Background="#233D52">
+                    <DockPanel>
+                        <Ellipse DockPanel.Dock="Left" Width="6" Height="6" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="#C3D4E1"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Connected}" Value="True">
+                                            <Setter Property="Fill" Value="#69D5BD"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Busy}" Value="True">
+                                            <Setter Property="Fill" Value="#FFD28A"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding Status}" Foreground="#EBF4FB" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="20,17,20,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320"/>
+                <ColumnDefinition Width="16"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,4,0" IsEnabled="{Binding Idle}">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Connection" Style="{StaticResource SectionTitle}" Margin="0,0,0,14"/>
+                            <ComboBox x:Name="ConnectionModePicker" SelectedValuePath="Tag" SelectedValue="{Binding ConnectionMode}"
+                                      AutomationProperties.Name="Connection input mode" Margin="0,0,0,12">
+                                <ComboBoxItem Content="Server and credentials" Tag="{x:Static vm:ConnectionInput.ServerAndCredentials}"/>
+                                <ComboBoxItem Content="Paste connection string" Tag="{x:Static vm:ConnectionInput.ConnectionString}"/>
+                            </ComboBox>
+                            <StackPanel Visibility="{Binding UsesServerFields, Converter={StaticResource BooleanToVisibility}}">
+                                <TextBlock Text="Server / instance" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Text="{Binding Instance, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Server / instance" ToolTip=". or .\INSTANCE" Margin="0,5,0,12"/>
+                                <TextBlock Text="Authentication" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="AuthenticationPicker" SelectedValuePath="Tag" SelectedValue="{Binding Authentication}"
+                                          AutomationProperties.Name="Authentication" Margin="0,5,0,10">
+                                    <ComboBoxItem Content="Windows Authentication" Tag="{x:Static vm:LoginType.Windows}"/>
+                                    <ComboBoxItem Content="SQL Server Authentication" Tag="{x:Static vm:LoginType.SqlServer}"/>
+                                </ComboBox>
+                                <StackPanel Visibility="{Binding SqlAuth, Converter={StaticResource BooleanToVisibility}}">
+                                    <TextBlock Text="SQL login" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}"
+                                             AutomationProperties.Name="SQL login" Margin="0,5,0,10"/>
+                                    <TextBlock Text="Password" Style="{StaticResource FieldLabel}"/>
+                                    <PasswordBox x:Name="SqlPassword" AutomationProperties.Name="Password" Margin="0,5,0,10"/>
+                                </StackPanel>
+                                <CheckBox Content="Encrypt connection" IsChecked="{Binding Encrypt}" Margin="0,0,0,7"/>
+                                <CheckBox Content="Trust server certificate" IsChecked="{Binding Trust}"
+                                          ToolTip="Enable only if you trust this server's certificate."/>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding UsesConnectionString, Converter={StaticResource BooleanToVisibility}}">
+                                <TextBlock Text="Connection string" Style="{StaticResource FieldLabel}"/>
+                                <PasswordBox x:Name="SqlConnectionString" AutomationProperties.Name="Connection string"
+                                             Margin="0,5,0,7"/>
+                                <TextBlock Text="Paste the connection string for a local instance. Authentication and encryption come from the string."
+                                           Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="12"/>
+                            </StackPanel>
+                            <Button Content="Connect &amp; load databases" Command="{Binding ConnectCommand}"
+                                    Style="{StaticResource Primary}" MinHeight="36" Margin="0,15,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Destination folders" Style="{StaticResource SectionTitle}" Margin="0,0,0,14"/>
+                            <TextBlock Text="Data files (MDF / NDF)" Style="{StaticResource FieldLabel}"/>
+                            <DockPanel Margin="0,5,0,10">
+                                <Button DockPanel.Dock="Right" Content="Browse" Command="{Binding DataBrowse}"
+                                        AutomationProperties.Name="Browse data folder" Margin="7,0,0,0"/>
+                                <TextBox Text="{Binding DataRoot, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Data files folder"/>
+                            </DockPanel>
+                            <TextBlock Text="Transaction logs (LDF)" Style="{StaticResource FieldLabel}"/>
+                            <DockPanel Margin="0,5,0,10">
+                                <Button DockPanel.Dock="Right" Content="Browse" Command="{Binding LogBrowse}"
+                                        AutomationProperties.Name="Browse transaction log folder" Margin="7,0,0,0"/>
+                                <TextBox Text="{Binding LogRoot, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Transaction logs folder"/>
+                            </DockPanel>
+                            <TextBlock Text="Backup folder" Style="{StaticResource FieldLabel}"/>
+                            <DockPanel Margin="0,5,0,12">
+                                <Button DockPanel.Dock="Right" Content="Browse" Command="{Binding BackupBrowse}"
+                                        AutomationProperties.Name="Browse backup folder" Margin="7,0,0,0"/>
+                                <TextBox Text="{Binding BackupRoot, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Backup folder"/>
+                            </DockPanel>
+                            <CheckBox Content="Run DBCC CHECKDB after migration" IsChecked="{Binding CheckDb}"/>
+                            <TextBlock Text="Migration requires a verified backup and retains the original files."
+                                       TextWrapping="Wrap" Foreground="{StaticResource Muted}" Margin="0,12,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="3*"/>
+                    <RowDefinition Height="12"/>
+                    <RowDefinition Height="2*"/>
+                </Grid.RowDefinitions>
+
+                <Border Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,9">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding SelectionSummary}"
+                                       Foreground="{StaticResource Muted}"/>
+                            <TextBlock Text="Databases" Style="{StaticResource SectionTitle}"/>
+                        </DockPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,10">
+                            <Button Content="Select eligible" Command="{Binding SelectAllCommand}" Margin="0,0,7,0"/>
+                            <Button Content="Clear all" Command="{Binding ClearCommand}" Margin="0,0,7,0"/>
+                            <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
+                        </StackPanel>
+
+                        <DataGrid Grid.Row="2" ItemsSource="{Binding Databases}" IsEnabled="{Binding Idle}"
+                                  AutomationProperties.Name="User databases" AutoGenerateColumns="False"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Outline}"
+                                  Background="{StaticResource Surface}" AlternatingRowBackground="#F6F9FB"
+                                  BorderBrush="{StaticResource Outline}" Foreground="{StaticResource Ink}"
+                                  RowHeight="32" ColumnHeaderHeight="30">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="Use" Width="48">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox HorizontalAlignment="Center" IsEnabled="{Binding Eligible}"
+                                                      AutomationProperties.Name="{Binding Name}"
+                                                      IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Database" Binding="{Binding Name}" Width="1.15*" MinWidth="85"
+                                                    IsReadOnly="True" ElementStyle="{StaticResource DatabaseCellText}"/>
+                                <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="78"
+                                                    IsReadOnly="True" ElementStyle="{StaticResource DatabaseCellText}"/>
+                                <DataGridTextColumn Header="State" Binding="{Binding State}" Width="84"
+                                                    IsReadOnly="True" ElementStyle="{StaticResource DatabaseCellText}"/>
+                                <DataGridTextColumn Header="Eligibility" Binding="{Binding Eligibility}" Width="1.1*" MinWidth="86"
+                                                    IsReadOnly="True" ElementStyle="{StaticResource DatabaseCellText}"/>
+                                <DataGridTextColumn Header="Current files" Binding="{Binding Paths}" Width="1.7*" MinWidth="105"
+                                                    IsReadOnly="True">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource DatabaseCellText}">
+                                            <Setter Property="ToolTip" Value="{Binding Paths}"/>
+                                        </Style>
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <TextBlock Grid.Row="3" Text="System and unsupported databases are excluded."
+                                   Foreground="{StaticResource Muted}" FontSize="12" Margin="0,9,0,0"/>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Open logs &amp; journals" Command="{Binding OpenLogsCommand}"/>
+                            <TextBlock Text="Activity log" Style="{StaticResource SectionTitle}"/>
+                        </DockPanel>
+                        <TextBox Grid.Row="1" Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True"
+                                 AutomationProperties.Name="Activity log" TextWrapping="Wrap" AcceptsReturn="True"
+                                 VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"
+                                 FontFamily="Consolas" FontSize="12" Padding="12,9"
+                                 Background="{StaticResource Navy}" Foreground="#E3EEF7" BorderThickness="0"
+                                 TextChanged="LogChanged"/>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="2" Background="{StaticResource Surface}" BorderBrush="{StaticResource Outline}"
+                BorderThickness="0,1,0,0" Padding="20,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid VerticalAlignment="Center" Margin="0,0,16,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Percent, StringFormat={}{0:N0}%}"
+                                   Foreground="{StaticResource Muted}" Margin="8,0,0,0"/>
+                        <TextBlock Text="Local instance only. Pause application writes before moving files."
+                                   TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <ProgressBar Grid.Row="1" Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="7"
+                                 AutomationProperties.Name="Operation progress" Foreground="{StaticResource Accent}"/>
+                </Grid>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Stop after current" Command="{Binding StopCommand}" MinHeight="42" Margin="0,0,8,0"/>
+                    <Button Content="Backup settings" Click="OpenBackupSettings" IsEnabled="{Binding Idle}"
+                            MinHeight="42" Margin="0,0,8,0"/>
+                    <Button Content="Backup selected" Command="{Binding BackupCommand}" MinHeight="42" Margin="0,0,8,0"/>
+                    <Button Content="Migrate selected" Command="{Binding MoveCommand}"
+                            Style="{StaticResource Primary}" MinHeight="42"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

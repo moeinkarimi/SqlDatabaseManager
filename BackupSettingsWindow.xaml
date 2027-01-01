@@ -1,0 +1,33 @@
+<Window x:Class="SqlDatabaseManager.BackupSettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="clr-namespace:SqlDatabaseManager.Models"
+        Title="Backup settings" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource Canvas}"
+        Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="13">
+    <StackPanel Margin="18">
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Text="These settings apply when you choose Backup selected." TextWrapping="Wrap"
+                           Foreground="{StaticResource Muted}" Margin="0,0,0,15"/>
+                <TextBlock Text="Backup type" Style="{StaticResource FieldLabel}"/>
+                <ComboBox x:Name="TypePicker" SelectedValuePath="Tag" SelectionChanged="BackupTypeChanged"
+                          AutomationProperties.Name="Backup type" Margin="0,5,0,8">
+                    <ComboBoxItem Content="Full database" Tag="{x:Static models:BackupType.Full}"/>
+                    <ComboBoxItem Content="Differential" Tag="{x:Static models:BackupType.Differential}"/>
+                    <ComboBoxItem Content="Transaction log" Tag="{x:Static models:BackupType.TransactionLog}"/>
+                </ComboBox>
+                <TextBlock x:Name="TypeDetails" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                           Margin="0,0,0,13"/>
+                <CheckBox x:Name="CompressionOption" Content="Compression" Margin="0,0,0,9"/>
+                <CheckBox x:Name="ChecksumOption" Content="Checksum" Margin="0,0,0,9"/>
+                <CheckBox x:Name="CopyOnlyOption" Content="Copy-only" Margin="0,0,0,9"/>
+                <CheckBox x:Name="VerifyOption" Content="Verify backup after writing"/>
+            </StackPanel>
+        </Border>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Cancel" IsCancel="True" MinWidth="76" Margin="0,0,8,0"/>
+            <Button Content="Save settings" IsDefault="True" Click="SaveSettings" Style="{StaticResource Primary}"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

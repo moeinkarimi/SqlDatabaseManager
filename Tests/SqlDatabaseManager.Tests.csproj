@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+ <ItemGroup><Compile Include="../Services/SqlText.cs" Link="SqlText.cs"/><Compile Include="../Models/Models.cs" Link="Models.cs"/><Compile Include="../Services/JournalStore.cs" Link="JournalStore.cs"/></ItemGroup>
+</Project>
