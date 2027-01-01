@@ -1,50 +1,127 @@
 # SQL Database Manager
-Windows WPF / C# / .NET 10 / MVVM — source release (v0.1)
 
-**IMPORTANT: This is an uncompiled source release. It has not been built or tested against a running SQL Server in the authoring environment. Do not use it on production data until you build it and complete TEST-PLAN.md on a disposable local SQL Server instance.**
+<a name="top"></a>
 
-## Build / run
-- Windows x64, .NET 10 SDK, SQL Server 2012+ with a supported Windows installation (target validation recommended: SQL Server 2019/2022/2025).
-- Visual Studio with the .NET Desktop Development workload and .NET 10 support, or command line.
-- Internet access to your trusted NuGet feed is required for restore. Review dependencies and vulnerability reports before production use.
-- On Windows:
+[فارسی](#fa) · [English](#en)
+
+<a name="fa"></a>
+
+## فارسی
+
+<div dir="rtl">
+
+<strong>SQL Database Manager</strong> یک برنامهٔ دسکتاپ ویندوز برای پشتیبان‌گیری از پایگاه‌های دادهٔ کاربری SQL Server و جابه‌جایی فایل‌های داده و لاگ در همان نمونهٔ محلی است. برنامه با C#‎، WPF و ‎.NET 10‎ و با الگوی MVVM ساخته شده است.
+
+<h3>امکانات</h3>
+
+<ul>
+<li>نمایش وضعیت، حجم، مسیر فایل‌ها و امکان انتخاب هر پایگاه داده برای عملیات.</li>
+<li>پشتیبان‌گیری کامل، تفاضلی و لاگ تراکنش از یک یا چند پایگاه داده، با گزینه‌های فشرده‌سازی، checksum، <code>COPY_ONLY</code> در انواع سازگار و بررسی نسخهٔ پشتیبان با <code>RESTORE VERIFYONLY</code>.</li>
+<li>جابه‌جایی فایل‌های داده و لاگ به پوشه‌های جداگانه، با بررسی اندازه و SHA-256 فایل‌های کپی‌شده، تأیید مسیرهای جدید در SQL Server و اجرای اختیاری <code>DBCC CHECKDB</code>.</li>
+<li>اجرای ترتیبی عملیات گروهی، توقف در اولین خطا و امکان توقف پس از پایان عملیات پایگاه دادهٔ جاری.</li>
+<li>ثبت گزارش اجرا و تولید <code>journal.json</code> و <code>RECOVERY.sql</code> برای بررسی و بازیابی دستی جابه‌جایی.</li>
+</ul>
+
+<h3>پیش‌نیازها</h3>
+
+<ul>
+<li>ویندوز ۶۴ بیتی و ‎.NET 10 SDK‎ برای ساخت از سورس.</li>
+<li>SQL Server روی همان رایانه، با پروتکل Shared Memory فعال و نمونهٔ غیرخوشه‌ای.</li>
+<li>اجرای برنامه با دسترسی Administrator در ویندوز و ورود به SQL Server با عضویت در نقش <code>sysadmin</code>.</li>
+<li>پوشه‌های محلی روی درایوهای ثابت برای بکاپ و فایل‌های مقصد، با فضای کافی و دسترسی مناسب.</li>
+</ul>
+
+<h3>دریافت و ساخت</h3>
+
+دستورهای زیر را در PowerShell اجرا کنید.
+
+</div>
 
 ```powershell
+git clone https://github.com/moeinkarimi/SqlDatabaseManager.git
+cd SqlDatabaseManager
 dotnet restore SqlDatabaseManager.csproj
 dotnet build SqlDatabaseManager.csproj -c Release
 dotnet run --project Tests/SqlDatabaseManager.Tests.csproj -c Release
 dotnet publish SqlDatabaseManager.csproj -c Release -r win-x64 --self-contained true -o publish
 ```
 
-Alternatively run `powershell -ExecutionPolicy Bypass -File .\publish.ps1` if you trust the script. Run the resulting `publish\SqlDatabaseManager.exe` as administrator on the actual SQL Server machine. Keep the complete publish folder together. The provided ZIP contains source, not an EXE.
+<div dir="rtl">
 
-## Features and operation
-1. Connect to `.` or `.\INSTANCE` using Windows authentication or SQL authentication. Local shared memory must be enabled. A SQL sysadmin and elevated local Windows identity are required; this is NOT a remote management app.
-2. Select one or several eligible user databases. System databases are hidden; disallowed configurations are shown but cannot be selected.
-3. Set data/log/backup roots on fixed local Windows drives. Use restricted NTFS directories with sufficient space, preferably separate physical disks.
-4. **Backup selected**: creates a new date/time-stamped COPY_ONLY full backup with COMPRESSION and CHECKSUM, then RESTORE VERIFYONLY WITH CHECKSUM. No existing backup is overwritten. Unsupported compression editions fail; no silent uncompressed fallback. VERIFYONLY does not replace a test restore.
-5. **Migrate selected**: requires backup, rechecks configuration and file size, checks available disk space by destination drive, grants SQL per-service SID full control on *new operation subdirectories only*, tests caller folder writes and SQL folder visibility, takes the DB offline, copies every ordinary data/log file using CreateNew, verifies length and SHA-256, modifies SQL file paths, brings it online, verifies recorded paths/state, and optionally runs DBCC CHECKDB. The files are copied sequentially.
-6. Every database gets its own data/log subfolder and unique name (prefixed by file_id). Old files remain intact. Batch stops on first error; you may stop after the current database. There is no cancellation during a SQL operation/copy.
-7. Logs/operation journals open with **Open logs & journals**. JSON stores old/new paths, database ID, instance, backup and stage. Recovery SQL is commented out for manual review.
+پس از انتشار، <code>publish\SqlDatabaseManager.exe</code> را روی رایانهٔ میزبان SQL Server اجرا کنید و همهٔ فایل‌های پوشهٔ <code>publish</code> را کنار هم نگه دارید.
 
-## Safety model and limitations
-- Run during maintenance: stop IIS apps, SQL Agent jobs and other writers before clicking Migrate. OFFLINE WITH ROLLBACK IMMEDIATE disconnects sessions and rolls back in-flight work. Downtime includes full copying and SHA-256 reread, plus SQL recovery. Backup runs while ONLINE. File growth during backup may trigger an intentional stop.
-- Backup and file-copy space requirements are conservative allocated-size estimates plus 64 MiB per drive. Compression, concurrent disk use, transaction log growth, filesystem overhead and quotas mean this is not a guarantee. No remote UNC paths, clustered instances, junctions, symlinks, snapshots (including source DBs with snapshots), AG, replication/distributor, mirroring, log shipping, sparse/offline/nonstandard files, or non-MULTI_USER databases. FILESTREAM and memory-optimized container files are excluded via file types. Other special deployments require independent review.
-- SQL PATH visibility checks and explicit ACL grant are not a complete effective permissions audit; explicit Deny, root traversal rules, unusual service identities, disk compression/encryption policies, antivirus, quotas, and storage problems may still prevent IO. Restrict parents to appropriate administrators and SQL service principals. Inherited permissions on created subdirectories are preserved; review them before storing confidential data. The service SID has FullControl on only new folders as recommended by Microsoft. The app never modifies permissions of existing DB files.
-- The session application lock coordinates instances of this tool only, not external SQL administrators. Do not change the database, files, SQL instance or root ACLs during operations. The app assumes trusted local administrators and folders.
-- Automatic rollback only before destination ONLINE intent, using the original live SQL session and retained files. If connection is lost, catalog mismatch occurs, rollback itself fails, or ONLINE has been attempted, automation stops and requires DBA intervention. This is necessary because destination files may already contain newer committed data. No blind rollback, automatic restore, or deletion. An application crash/power failure needs manual investigation with the journal; journal flush/replace is best effort, not a transactional SQL/filesystem protocol.
-- If CHECKDB fails after destination is online, no automatic old-file rollback. Keep both sets, review SQL error log and recover under DBA supervision.
-- To reclaim source drive space after a successful migration: confirm journal Completed, verify sys.master_files paths for ALL databases, run CHECKDB and a test restore of the backup, make an additional current backup, and confirm the source files are not in use by another instance. Then manually remove only known old files. Old copies become stale immediately after destination writes. No automatic source deletion.
-- SQL sysadmin credentials are kept in process memory only, not persisted by the app. TrustServerCertificate defaults to false. Logs contain DB names and local paths and should be protected.
-- Progress is stage-based and byte-based during copying, not an accurate ETA. Backup/DBCC display stage status; SQL STATS messages are not parsed.
+<h3>روش استفاده</h3>
 
-## File layout
-- MainWindow.xaml: WPF view, code behind only password access, log scrolling and close protection.
-- ViewModels/: observable selection, commands, UI state.
-- Models/: inventory rows, migration plan, journal.
-- Services/: SQL execution, disk/ACL/SHA256, SQL quoting and durable-ish journal.
-- Tests/: small executable smoke tests (no SQL connection). TEST-PLAN.md covers integration.
+<ol>
+<li>برای نمونهٔ پیش‌فرض <code>.</code> یا برای نمونهٔ نام‌دار <code>.\INSTANCE</code> را وارد کنید. احراز هویت Windows یا SQL Server را انتخاب کنید یا رشتهٔ اتصال محلی را در <strong>Paste connection string</strong> وارد کنید. سپس <strong>Connect &amp; load databases</strong> را بزنید.</li>
+<li>پایگاه‌های دادهٔ دارای وضعیت <strong>Ready</strong> را انتخاب کنید و مسیر <strong>Backup folder</strong> را مشخص کنید.</li>
+<li>برای بکاپ، گزینه‌ها را در <strong>Backup settings</strong> تنظیم کنید و <strong>Backup selected</strong> را بزنید. بکاپ تفاضلی به نسخهٔ کاملِ پایه نیاز دارد و بکاپ لاگ تابع مدل بازیابی و زنجیرهٔ بکاپ است.</li>
+<li>برای جابه‌جایی، مسیرهای <strong>Data files (MDF / NDF)</strong> و <strong>Transaction logs (LDF)</strong> را مشخص کنید و <strong>Migrate selected</strong> را بزنید. برنامه پیش از آفلاین کردن پایگاه داده یک بکاپ کامل <code>COPY_ONLY</code> با فشرده‌سازی و checksum می‌گیرد و آن را بررسی می‌کند. این مرحله از تنظیمات بکاپ دستی مستقل است.</li>
+<li>برای مشاهدهٔ گزارش‌ها و فایل‌های بازیابی، <strong>Open logs &amp; journals</strong> را بزنید. مسیر ذخیره‌سازی <code>%LOCALAPPDATA%\SqlDatabaseManager</code> است.</li>
+</ol>
 
-## References
-- Microsoft: https://learn.microsoft.com/en-us/sql/relational-databases/databases/move-user-databases
-- Microsoft: https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/configure-file-system-permissions-for-database-engine-access
+<h3>محدودیت‌ها و بازیابی</h3>
+
+<ul>
+<li>جابه‌جایی در بازهٔ نگهداری انجام شود. آفلاین کردن پایگاه داده نشست‌ها را قطع می‌کند و تراکنش‌های در حال اجرا را برمی‌گرداند. زمان قطعی شامل کپی فایل‌ها، بررسی هش و بازیابی داخلی SQL Server است.</li>
+<li>نمونه‌های راه‌دور و خوشه‌ای، مسیرهای شبکه، snapshotها، Availability Groups، replication، mirroring، log shipping و فایل‌های ویژه مانند FILESTREAM پشتیبانی نمی‌شوند.</li>
+<li>فایل‌های مبدأ پس از جابه‌جایی روی دیسک باقی می‌مانند. با اولین تغییر در پایگاه دادهٔ مقصد، فایل‌های مبدأ دیگر وضعیت جاری را ندارند. پس از تلاش برای آنلاین کردن مقصد، برای بازیابی در صورت خطا، گزارش عملیات و وضعیت واقعی SQL Server باید دستی بررسی شود.</li>
+<li>قبل از استفاده روی داده‌های عملیاتی، <a href="TEST-PLAN.md">برنامهٔ آزمون</a> را روی نمونهٔ آزمایشی اجرا کنید و بکاپ را در یک پایگاه دادهٔ جداگانه بازیابی کنید.</li>
+</ul>
+
+<a href="#top">بازگشت به بالای صفحه</a>
+
+</div>
+
+<a name="en"></a>
+
+## English
+
+**SQL Database Manager** is a Windows desktop app for backing up SQL Server user databases and moving their data and transaction log files within the same local instance. It uses C#, WPF, .NET 10, and MVVM.
+
+### Features
+
+- View database state, size, file paths, and eligibility for operations.
+- Back up one or more databases using full, differential, or transaction log backups. Options include compression, checksums, `COPY_ONLY` for compatible backup types, and validation with `RESTORE VERIFYONLY`.
+- Move data and log files to separate folders. The app checks the size and SHA-256 hash of each copy, verifies the new paths in SQL Server, and can run `DBCC CHECKDB`.
+- Process databases sequentially, stop on the first error, or stop after the current database finishes.
+- Review application logs, a migration journal (`journal.json`), and a SQL file for manual recovery (`RECOVERY.sql`).
+
+### Requirements
+
+- 64-bit Windows and the .NET 10 SDK to build from source.
+- A non-clustered SQL Server instance on the same computer, with Shared Memory enabled.
+- Windows administrator privileges and a SQL Server login in the `sysadmin` role.
+- Backup and destination folders on fixed local drives, with sufficient disk space and appropriate access.
+
+### Get the source and build
+
+Run these commands in PowerShell.
+
+```powershell
+git clone https://github.com/moeinkarimi/SqlDatabaseManager.git
+cd SqlDatabaseManager
+dotnet restore SqlDatabaseManager.csproj
+dotnet build SqlDatabaseManager.csproj -c Release
+dotnet run --project Tests/SqlDatabaseManager.Tests.csproj -c Release
+dotnet publish SqlDatabaseManager.csproj -c Release -r win-x64 --self-contained true -o publish
+```
+
+After publishing, run `publish\SqlDatabaseManager.exe` on the SQL Server host. Keep the entire `publish` folder together.
+
+### Usage
+
+1. Enter `.` for the default instance or `.\INSTANCE` for a named instance. Choose Windows or SQL Server authentication, or use **Paste connection string** to enter a local connection string. Click **Connect & load databases**.
+2. Select databases marked **Ready** and set the **Backup folder**.
+3. To take a backup, configure **Backup settings** and click **Backup selected**. Differential backups require a full backup base. Log backups depend on the recovery model and backup chain.
+4. To move files, set the **Data files (MDF / NDF)** and **Transaction logs (LDF)** folders and click **Migrate selected**. Before taking a database offline, the app takes a compressed full `COPY_ONLY` backup with checksums and verifies it. Migration uses its own backup settings.
+5. Click **Open logs & journals** to view logs and recovery files under `%LOCALAPPDATA%\SqlDatabaseManager`.
+
+### Limitations and recovery
+
+- Schedule migrations during a maintenance window. Taking a database offline disconnects sessions and rolls back active transactions. Downtime includes copying, hash verification, and SQL Server recovery.
+- Unsupported configurations include remote and clustered instances, network paths, snapshots, Availability Groups, replication, mirroring, log shipping, and special file types such as FILESTREAM.
+- Migration retains the source files. They become stale as soon as the database accepts writes at the destination. If an error occurs after the app attempts to bring the destination online, review the journal and actual SQL Server state before taking recovery action.
+- Before working with production data, run the [validation checklist](TEST-PLAN.md) on a disposable instance and test a backup restore to a separate database.
+
+[Back to top](#top)
